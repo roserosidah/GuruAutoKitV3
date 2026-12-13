@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Authenticated teacher profile isolated for private email and school identity.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email address of the teacher.",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the teacher.",
+          "maxLength": 150
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "School or madrasah name.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when teacher profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when teacher profile was updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "PublishedQuiz": {
+      "title": "PublishedQuiz",
+      "description": "Published online assessment package accessible by students via QR code link.",
+      "type": "object",
+      "properties": {
+        "quizId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examKey": {
+          "type": "string",
+          "enum": ["uh1", "uh2", "uh3", "uh4", "uh5", "uts1", "uts2", "asas1", "asas2"]
+        },
+        "judul": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "namaSekolah": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "mapel": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "kelas": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "tahunAjaran": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "kkm": {
+          "type": "integer"
+        },
+        "quizUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "soal": {
+          "type": "array",
+          "description": "Sanitized question items without answer keys."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "quizId",
+        "teacherUid",
+        "examKey",
+        "judul",
+        "subtitle",
+        "namaSekolah",
+        "mapel",
+        "kelas",
+        "tahunAjaran",
+        "kkm",
+        "quizUrl",
+        "soal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizSubmission": {
+      "title": "QuizSubmission",
+      "description": "Immutable student score submission for a published online quiz.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quizId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examKey": {
+          "type": "string",
+          "enum": ["uh1", "uh2", "uh3", "uh4", "uh5", "uts1", "uts2", "asas1", "asas2"]
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "absen": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "skorAkhir": {
+          "type": "number"
+        },
+        "totalPoin": {
+          "type": "number"
+        },
+        "maksPoin": {
+          "type": "number"
+        },
+        "jumlahBenar": {
+          "type": "integer"
+        },
+        "totalSoal": {
+          "type": "integer"
+        },
+        "butirBenar": {
+          "type": "array"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "quizId",
+        "teacherUid",
+        "examKey",
+        "nama",
+        "absen",
+        "skorAkhir",
+        "totalPoin",
+        "maksPoin",
+        "jumlahBenar",
+        "totalSoal",
+        "butirBenar",
+        "submittedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Private Google-authenticated teacher profile (email PII isolated to owner)."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/PublishedQuiz" },
+      "description": "Published online quizzes accessible via QR code by single-doc get, listed/managed only by owner teacher."
+    },
+    "/quizzes/{quizId}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/QuizSubmission" },
+      "description": "Student quiz score submissions readable/listed/deleted only by the owning teacher."
+    }
+  }
+}

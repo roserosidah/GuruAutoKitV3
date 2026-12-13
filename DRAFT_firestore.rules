@@ -1,0 +1,182 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isValidExamKey(key) {
+      return key is string && key in ['uh1', 'uh2', 'uh3', 'uh4', 'uh5', 'uts1', 'uts2', 'asas1', 'asas2'];
+    }
+
+    function isValidTeacherProfile(data, teacherId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'schoolName', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == teacherId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.email == request.auth.token.email
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 150
+        && (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuiz(data, quizId) {
+      return data.keys().hasAll([
+          'quizId', 'teacherUid', 'examKey', 'judul', 'subtitle',
+          'namaSekolah', 'mapel', 'kelas', 'tahunAjaran', 'kkm',
+          'quizUrl', 'soal', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'quizId', 'teacherUid', 'examKey', 'judul', 'subtitle',
+          'namaSekolah', 'mapel', 'kelas', 'tahunAjaran', 'kkm',
+          'quizUrl', 'soal', 'createdAt', 'updatedAt'
+        ])
+        && data.quizId is string
+        && data.quizId == quizId
+        && isValidId(data.quizId)
+        && data.teacherUid is string
+        && data.teacherUid == request.auth.uid
+        && isValidId(data.teacherUid)
+        && isValidExamKey(data.examKey)
+        && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 200
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && data.namaSekolah is string && data.namaSekolah.size() <= 200
+        && data.mapel is string && data.mapel.size() >= 1 && data.mapel.size() <= 150
+        && data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 20
+        && data.tahunAjaran is string && data.tahunAjaran.size() <= 30
+        && data.kkm is int && data.kkm >= 0 && data.kkm <= 100
+        && data.quizUrl is string && data.quizUrl.size() >= 1 && data.quizUrl.size() <= 400
+        && data.soal is list && data.soal.size() >= 1 && data.soal.size() <= 60 && data.soal[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data, quizId, submissionId) {
+      return data.keys().hasAll([
+          'id', 'quizId', 'teacherUid', 'examKey', 'nama', 'absen',
+          'skorAkhir', 'totalPoin', 'maksPoin', 'jumlahBenar',
+          'totalSoal', 'butirBenar', 'submittedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'quizId', 'teacherUid', 'examKey', 'nama', 'absen',
+          'skorAkhir', 'totalPoin', 'maksPoin', 'jumlahBenar',
+          'totalSoal', 'butirBenar', 'submittedAt'
+        ])
+        && data.id is string
+        && data.id == submissionId
+        && isValidId(data.id)
+        && data.quizId is string
+        && data.quizId == quizId
+        && isValidId(data.quizId)
+        && data.teacherUid is string
+        && isValidId(data.teacherUid)
+        && isValidExamKey(data.examKey)
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.absen is string && data.absen.size() >= 1 && data.absen.size() <= 20
+        && data.skorAkhir is number && data.skorAkhir >= 0 && data.skorAkhir <= 100
+        && data.totalPoin is number && data.totalPoin >= 0 && data.totalPoin <= 500
+        && data.maksPoin is number && data.maksPoin >= 1 && data.maksPoin <= 500
+        && data.jumlahBenar is int && data.jumlahBenar >= 0 && data.jumlahBenar <= 100
+        && data.totalSoal is int && data.totalSoal >= 1 && data.totalSoal <= 100
+        && data.butirBenar is list && data.butirBenar.size() >= 1 && data.butirBenar.size() <= 100 && data.butirBenar[0] is int
+        && data.submittedAt is timestamp;
+    }
+
+    match /teachers/{teacherId} {
+      allow list: if false;
+      allow get: if isValidId(teacherId) && isOwner(teacherId);
+      allow create: if isValidId(teacherId)
+        && isOwner(teacherId)
+        && isValidTeacherProfile(incoming(), teacherId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(teacherId)
+        && isOwner(teacherId)
+        && isValidTeacherProfile(incoming(), teacherId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'schoolName', 'updatedAt']);
+      allow delete: if isValidId(teacherId) && isOwner(teacherId);
+    }
+
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId);
+      allow list: if isVerified() && existing().teacherUid == request.auth.uid;
+      allow create: if isValidId(quizId)
+        && isVerified()
+        && isValidQuiz(incoming(), quizId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(quizId)
+        && isVerified()
+        && existing().teacherUid == request.auth.uid
+        && isValidQuiz(incoming(), quizId)
+        && incoming().quizId == existing().quizId
+        && incoming().teacherUid == existing().teacherUid
+        && incoming().examKey == existing().examKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'judul', 'subtitle', 'namaSekolah', 'mapel', 'kelas',
+          'tahunAjaran', 'kkm', 'quizUrl', 'soal', 'updatedAt'
+        ]);
+      allow delete: if isValidId(quizId) && isVerified() && existing().teacherUid == request.auth.uid;
+
+      match /submissions/{submissionId} {
+        allow get: if isValidId(quizId)
+          && isValidId(submissionId)
+          && isVerified()
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid;
+        allow list: if isValidId(quizId)
+          && isVerified()
+          && existing().teacherUid == request.auth.uid;
+        allow create: if isValidId(quizId)
+          && isValidId(submissionId)
+          && isValidSubmission(incoming(), quizId, submissionId)
+          && incoming().submittedAt == request.time
+          && exists(/databases/$(database)/documents/quizzes/$(quizId))
+          && incoming().teacherUid == get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid;
+        allow update: if false;
+        allow delete: if isValidId(quizId)
+          && isValidId(submissionId)
+          && isVerified()
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid;
+      }
+    }
+  }
+}

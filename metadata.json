@@ -1,0 +1,6 @@
+{
+  "name": "GuruAutoKit — Generator Perangkat Pembelajaran",
+  "description": "Aplikasi penyusunan perangkat pembelajaran lengkap per mata pelajaran (Prota, Promes, RPP Pembelajaran Mendalam, UH 1-5, UTS, ASAS, Analisis Nilai, dan ekspor DOCX/XLSX) sesuai regulasi BSKAP, Pendis, dan BKPDM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
